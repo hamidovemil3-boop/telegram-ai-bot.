@@ -1,5 +1,8 @@
 import os
+import asyncio
+import threading
 import logging
+
 from flask import Flask, request
 from telegram import Update
 from telegram.ext import (
@@ -13,61 +16,88 @@ from google import genai
 
 logging.basicConfig(level=logging.INFO)
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+TOKEN = os.environ["BOT_TOKEN"]
+GEMINI_KEY = os.environ["GEMINI_API_KEY"]
+WEBHOOK_URL = os.environ["WEBHOOK_URL"].rstrip("/")
 
-client = genai.Client(api_key=GEMINI_API_KEY)
+client = genai.Client(api_key=GEMINI_KEY)
 server = Flask(__name__)
 
-bot = Application.builder().token(BOT_TOKEN).build()
+bot = Application.builder().token(TOKEN).build()
+loop = None
 
-@server.route("/")
+
+@server.get("/")
 def home():
-    return "AI Telegram Bot is running!"
+    return "AI Bot is alive!"
+
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Привет! Я умный ИИ-помощник 🤖 Задавай вопросы!"
+        "Привет! Я умный ИИ-помощник! 🤖\nЗадавай любые вопросы."
     )
+
 
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     question = update.message.text
 
     try:
-        response = client.models.generate_content(
+        response = await asyncio.to_thread(
+            client.models.generate_content,
             model="gemini-2.5-flash",
             contents=question
         )
 
-        await update.message.reply_text(response.text[:4000])
+        await update.message.reply_text(
+            (response.text or "Не удалось ответить.")[:4000]
+        )
 
     except Exception:
-        logging.exception("Gemini error")
-        await update.message.reply_text("Попробуй ещё раз позже.")
+        logging.exception("AI error")
+        await update.message.reply_text("Произошла ошибка. Попробуй позже.")
+
 
 bot.add_handler(CommandHandler("start", start))
 bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
 
+
 @server.post("/webhook")
-async def webhook():
+def webhook():
     data = request.get_json(force=True)
     update = Update.de_json(data, bot.bot)
+
+    future = asyncio.run_coroutine_threadsafe(
+        bot.process_update(update), loop
+    )
+
+    try:
+        future.result(timeout=50)
+        return "OK"
+    except Exception:
+        logging.exception("Webhook error")
+        return "Error", 500
+
+
+async def main():
+    global loop
+    loop = asyncio.get_running_loop()
+
     await bot.initialize()
-    await bot.process_update(update)
-    return "OK"
+    await bot.start()
+
+    await bot.bot.set_webhook(WEBHOOK_URL + "/webhook")
+
+    threading.Thread(
+        target=lambda: server.run(
+            host="0.0.0.0",
+            port=int(os.environ.get("PORT", 10000)),
+            use_reloader=False
+        ),
+        daemon=True
+    ).start()
+
+    await asyncio.Event().wait()
+
 
 if __name__ == "__main__":
-    import asyncio
-    from threading import Thread
-    from werkzeug.serving import run_simple
-
-    async def setup():
-        await bot.initialize()
-        await bot.bot.set_webhook(
-            os.environ["WEBHOOK_URL"] + "/webhook"
-        )
-
-    asyncio.run(setup())
-
-    port = int(os.environ.get("PORT", 10000))
-    server.run(host="0.0.0.0", port=port)
+    asyncio.run(main())
