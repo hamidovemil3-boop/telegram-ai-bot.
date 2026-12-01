@@ -1,6 +1,6 @@
 import os
-import asyncio
 import logging
+from flask import Flask, request
 from telegram import Update
 from telegram.ext import (
     Application,
@@ -13,70 +13,34 @@ from google import genai
 
 logging.basicConfig(level=logging.INFO)
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+BOT_TOKEN = os.environ["BOT_TOKEN"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 
 client = genai.Client(api_key=GEMINI_API_KEY)
+server = Flask(__name__)
 
-history = {}
+bot = Application.builder().token(BOT_TOKEN).build()
+
+@server.route("/")
+def home():
+    return "AI Telegram Bot is running!"
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Привет! Я умный ИИ-помощник 🤖\n"
-        "Задавай мне любые вопросы!"
+        "Привет! Я умный ИИ-помощник 🤖 Задавай вопросы!"
     )
 
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    chat_id = update.effective_chat.id
-    message = update.message.text
-
-    await update.message.chat.send_action("typing")
+    question = update.message.text
 
     try:
-        previous_id = history.get(chat_id)
-
-        if previous_id:
-            response = await asyncio.to_thread(
-                client.interactions.create,
-                model="gemini-3.8-flash",
-                input=message,
-                previous_interaction_id=previous_id
-            )
-        else:
-            response = await asyncio.to_thread(
-                client.interactions.create,
-                model="gemini-3.8-flash",
-                input=(
-                    "Ты умный, дружелюбный помощник. "
-                    "Отвечай понятно и на языке собеседника.\n\n"
-                    + message
-                )
-            )
-
-        history[chat_id] = response.id
-
-        text = response.output_text or "Не получилось сформировать ответ."
-
-        await update.message.reply_text(text[:4000])
-
-    except Exception:
-        logging.exception("Ошибка ИИ")
-        await update.message.reply_text(
-            "Произошла ошибка. Попробуй ещё раз."
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=question
         )
 
-def main():
-    if not BOT_TOKEN or not GEMINI_API_KEY:
-        raise RuntimeError("Не заданы ключи API")
+        await update.message.reply_text(response.text[:4000])
 
-    app = Application.builder().token(BOT_TOKEN).build()
-
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(
-        MessageHandler(filters.TEXT & ~filters.COMMAND, answer)
-    )
-
-    app.run_polling()
-
-if __name__ == "__main__":
-    main()
+    except Exception:
+        logging.exception("Gemini error")
+        await update.message.reply_text("
