@@ -63,7 +63,8 @@ bot.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, answer))
 
 @server.post("/webhook")
 def webhook():
-    data = request.get_json(force=True)logging.info("TELEGRAM UPDATE RECEIVED")
+    data = request.get_json(force=True)
+    logging.info("TELEGRAM UPDATE RECEIVED")
     update = Update.de_json(data, bot.bot)
 
     future = asyncio.run_coroutine_threadsafe(
