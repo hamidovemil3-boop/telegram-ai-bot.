@@ -1,5 +1,4 @@
 import os, re, io, time, sqlite3, asyncio, threading, logging
-‎from zoneinfo import ZoneInfo
 ‎from flask import Flask, request
 ‎from telegram import Update, ReplyKeyboardMarkup
 ‎from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
