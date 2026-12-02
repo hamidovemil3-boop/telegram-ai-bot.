@@ -16,8 +16,8 @@ from google import genai
 
 logging.basicConfig(level=logging.INFO)
 
-TOKEN = os.environ["BOT_TOKEN"]
-GEMINI_KEY = os.environ["GEMINI_API_KEY"]
+TOKEN = os.environ["9204990021:AAEi4Vo1K9XEKDDj-dmHOT6LLgzV4YOttpg"]
+GEMINI_KEY = os.environ["AQ.Ab8RN6Jduc0FCZghDHvn9W4o1D2ImLw6w6Zw8Ss8lY7IsVaR_w"]
 WEBHOOK_URL = os.environ["WEBHOOK_URL"].rstrip("/")
 
 client = genai.Client(api_key=GEMINI_KEY)
