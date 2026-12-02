@@ -44,7 +44,7 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         response = await asyncio.to_thread(
             client.models.generate_content,
-            model="gemini-3.5-flash-lite",,
+            model="gemini-3.5-flash-lite",
             contents=question
         )
 
