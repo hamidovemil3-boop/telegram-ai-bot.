@@ -1,6 +1,4 @@
 import os, re, io, time, sqlite3, asyncio, threading, logging
-‎from flask import Flask, request
-‎from telegram import Update, ReplyKeyboardMarkup
 ‎from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
 ‎from google import genai
 ‎from google.genai import types
